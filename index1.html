@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Grandmaster AI Chess Coach & Tactical Assistant</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              900: '#312e81',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;600&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+    .font-mono { font-family: 'Fira Code', monospace; }
+    
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    /* Scanner Effect Animation */
+    @keyframes scan {
+      0% { top: 0%; opacity: 0.8; }
+      50% { top: 95%; opacity: 1; }
+      100% { top: 0%; opacity: 0.8; }
+    }
+    .animate-scan {
+      animation: scan 2s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+
+  <!-- ================= TOP NAVBAR ================= -->
+  <header className="border-b border-slate-800 bg-slate-900/80 backdrop-blur-md sticky top-0 z-50 px-4 sm:px-8 py-3.5 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="bg-gradient-to-tr from-indigo-600 via-purple-600 to-emerald-400 p-2.5 rounded-xl shadow-lg shadow-indigo-950/50 flex items-center justify-center">
+        <i data-lucide="brain" class="w-6 h-6 text-white"></i>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="font-bold text-lg tracking-wide bg-gradient-to-r from-white via-slate-200 to-indigo-400 bg-clip-text text-transparent">
+            Grandmaster AI Vision
+          </h1>
+          <span class="text-[10px] font-semibold bg-indigo-950 text-indigo-400 border border-indigo-800/60 px-2 py-0.5 rounded-full uppercase tracking-wider">
+            Stockfish 16+ Hybrid
+          </span>
+        </div>
+        <p class="text-xs text-slate-400">Tactical Screenshot Assistant & Historical Grandmaster Explainer</p>
+      </div>
+    </div>
+
+    <!-- Quick Stat Badges -->
+    <div class="hidden md:flex items-center gap-4">
+      <div class="flex items-center gap-2 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl text-xs">
+        <i data-lucide="database" class="w-4 h-4 text-emerald-400"></i>
+        <span class="text-slate-300">Tactics Database: <strong class="text-emerald-400 font-mono">1900–2026</strong></span>
+      </div>
+      <div class="flex items-center gap-2 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl text-xs">
+        <i data-lucide="cpu" class="w-4 h-4 text-indigo-400"></i>
+        <span class="text-slate-300">Engine Depth: <strong class="text-indigo-400 font-mono">28 Ply</strong></span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= MAIN CONTAINER ================= -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- ================= LEFT COLUMN: CHESSBOARD & SCREENSHOT SCANNER (7 COLS) ================= -->
+    <section class="lg:col-span-7 flex flex-col gap-6">
+
+      <!-- MAIN CHESSBOARD CARD -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-2xl relative">
+        
+        <!-- Board Top Controls Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-800/80">
+          
+          <!-- Side to Move Toggle -->
+          <div class="flex items-center gap-2 bg-slate-950 p-1 rounded-xl border border-slate-800">
+            <button id="btnTurnWhite" onclick="setSideToMove('w')" class="px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition bg-indigo-600 text-white shadow">
+              <span class="w-2.5 h-2.5 rounded-full bg-white shadow-sm"></span> White to Move
+            </button>
+            <button id="btnTurnBlack" onclick="setSideToMove('b')" class="px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition text-slate-400 hover:text-slate-200">
+              <span class="w-2.5 h-2.5 rounded-full bg-slate-950 border border-slate-600"></span> Black to Move
+            </button>
+          </div>
+
+          <!-- Board Utility Actions -->
+          <div class="flex items-center gap-2">
+            <button onclick="flipBoard()" class="p-2 bg-slate-950 hover:bg-slate-800 text-slate-300 border border-slate-800 rounded-xl text-xs flex items-center gap-1.5 transition" title="Flip Board Orientation">
+              <i data-lucide="rotate-cw" class="w-4 h-4"></i>
+              <span class="hidden sm:inline">Flip</span>
+            </button>
+            <button onclick="resetToInitial()" class="p-2 bg-slate-950 hover:bg-slate-800 text-slate-300 border border-slate-800 rounded-xl text-xs flex items-center gap-1.5 transition" title="Reset Position">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+              <span class="hidden sm:inline">Reset</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- EVALUATION BAR + 8x8 CHESSBOARD GRID -->
+        <div class="flex gap-3.5 items-center justify-center">
+          
+          <!-- Vertical Stockfish Eval Bar -->
+          <div class="flex flex-col items-center h-[320px] sm:h-[420px] w-6 bg-slate-950 border border-slate-800 rounded-lg overflow-hidden relative shadow-inner">
+            <div id="evalBarBlack" class="w-full bg-slate-900 transition-all duration-700 ease-out flex items-start justify-center pt-1 text-[9px] font-extrabold text-slate-400" style="height: 35%;">
+              <span id="evalScoreBlack"></span>
+            </div>
+            <div id="evalBarWhite" class="w-full bg-gradient-to-t from-slate-200 to-white transition-all duration-700 ease-out flex items-end justify-center pb-1 text-[9px] font-extrabold text-slate-950" style="height: 65%;">
+              <span id="evalScoreWhite">+2.4</span>
+            </div>
+          </div>
+
+          <!-- 8x8 SVG/Grid Canvas Board -->
+          <div class="relative aspect-square w-full max-w-[420px] border-2 border-slate-700 rounded-xl overflow-hidden shadow-2xl bg-slate-950">
+            <div id="chessboard" class="grid grid-cols-8 grid-rows-8 w-full h-full">
+              <!-- Rendered Dynamically via JS -->
+            </div>
+
+            <!-- Best Move Overlay / Target Highlighter -->
+            <div id="bestMoveOverlay" class="pointer-events-none absolute inset-0 hidden"></div>
+          </div>
+        </div>
+
+        <!-- Board Status Footer -->
+        <div class="mt-4 pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between text-xs text-slate-400 gap-2">
+          <div class="flex items-center gap-2">
+            <i data-lucide="crosshair" class="w-4 h-4 text-indigo-400"></i>
+            <span>Selected Square: <strong id="selectedSquareText" class="text-slate-200">None</strong></span>
+          </div>
+          <div class="flex items-center gap-2">
+            <i data-lucide="zap" class="w-4 h-4 text-amber-400"></i>
+            <span>Best Calculated Line: <strong id="bestLineText" class="text-amber-300 font-mono text-sm">Qxf7#</strong></span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- SCREENSHOT UPLOAD & BOARD OCR SCANNER -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-xl">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-semibold text-sm text-slate-200 flex items-center gap-2">
+            <i data-lucide="camera" class="w-4 h-4 text-indigo-400"></i> Upload Game Screenshot / FEN Loader
+          </h3>
+          <span class="text-[11px] text-slate-400">Drag & drop game photos from Chess.com or Lichess</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          
+          <!-- Drag & Drop Zone -->
+          <div class="relative border-2 border-dashed border-slate-800 hover:border-indigo-500/80 rounded-xl p-4 flex flex-col items-center justify-center text-center transition bg-slate-950/50 group">
+            <input type="file" id="imageInput" accept="image/*" onchange="handleImageUpload(event)" class="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-20" />
+            
+            <!-- Scanning Overlay animation -->
+            <div id="scannerOverlay" class="hidden absolute inset-0 bg-indigo-950/80 backdrop-blur-sm z-10 flex flex-col items-center justify-center rounded-xl overflow-hidden">
+              <div class="w-full h-1 bg-gradient-to-r from-transparent via-indigo-400 to-transparent absolute animate-scan"></div>
+              <i data-lucide="loader-2" class="w-8 h-8 text-indigo-400 animate-spin mb-2"></i>
+              <p class="text-xs font-semibold text-indigo-300">Reading 8x8 Board Matrix & Pieces...</p>
+              <p class="text-[10px] text-indigo-400/80">Running Computer Vision FEN OCR</p>
+            </div>
+
+            <div id="uploadPrompt" class="flex flex-col items-center gap-1.5 py-3">
+              <div class="p-2.5 bg-slate-900 rounded-full border border-slate-800 group-hover:border-indigo-500/50 transition">
+                <i data-lucide="upload-cloud" class="w-6 h-6 text-slate-400 group-hover:text-indigo-400 transition"></i>
+              </div>
+              <p class="text-xs font-semibold text-slate-200">Snap or Drag Screenshot Here</p>
+              <p class="text-[10px] text-slate-500">Supports PNG, JPG, WebP photos</p>
+            </div>
+
+            <div id="uploadSuccess" class="hidden flex items-center gap-3 w-full">
+              <img id="previewImg" src="" alt="Preview" class="w-12 h-12 object-cover rounded-lg border border-slate-700" />
+              <div class="text-left flex-1">
+                <p class="text-xs font-semibold text-slate-200">Screenshot Analyzed</p>
+                <p id="ocrConfidenceText" class="text-[10px] text-emerald-400 flex items-center gap-1">
+                  <i data-lucide="check-circle-2" class="w-3 h-3"></i> Vision Accuracy: 99.1%
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Raw FEN Input -->
+          <div class="flex flex-col gap-2">
+            <label class="text-xs text-slate-400 font-medium">Position FEN String</label>
+            <textarea
+              id="fenInput"
+              rows="3"
+              onchange="setFen(this.value)"
+              placeholder="Paste FEN position string..."
+              class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs font-mono text-indigo-400 focus:outline-none focus:border-indigo-500/80 transition resize-none"
+            ></textarea>
+            <div class="flex justify-between items-center text-[11px]">
+              <span class="text-slate-500">Updates board in real-time</span>
+              <button onclick="loadSampleFen()" class="text-indigo-400 hover:underline font-medium">Load Italian Game FEN</button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ================= RIGHT COLUMN: ENGINE EVAL, AI COACH & PUZZLES (5 COLS) ================= -->
+    <section class="lg:col-span-5 flex flex-col gap-6">
+
+      <!-- STOCKFISH ENGINE EVALUATION CARD -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-xl">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="font-bold text-base text-slate-100 flex items-center gap-2">
+            <i data-lucide="award" class="w-5 h-5 text-amber-400"></i> Stockfish 16 Engine Analysis
+          </h2>
+          <span id="evalBadge" class="text-xs font-mono bg-slate-950 px-2.5 py-1 rounded-md border border-slate-800 text-emerald-400 font-bold">
+            +2.4
+          </span>
+        </div>
+
+        <!-- Winning Move Spotlight Card -->
+        <div class="bg-gradient-to-r from-indigo-950/70 via-slate-950 to-slate-950 border border-indigo-800/40 rounded-xl p-4 mb-4 flex items-center justify-between">
+          <div>
+            <span class="text-[10px] font-semibold text-indigo-400 uppercase tracking-wider block">Recommended Winning Move</span>
+            <span id="spotlightMove" class="text-2xl font-black text-white font-mono">Qxf7#</span>
+            <p id="spotlightTactic" class="text-xs text-slate-400 mt-0.5">Smothered Mate Sequence</p>
+          </div>
+          <div class="bg-indigo-500/10 p-3 rounded-full border border-indigo-500/20">
+            <i data-lucide="sparkles" class="w-6 h-6 text-indigo-400"></i>
+          </div>
+        </div>
+
+        <!-- Tactical Motif Tags -->
+        <div id="tacticalTags" class="flex flex-wrap gap-1.5">
+          <span class="bg-slate-950 text-slate-300 border border-slate-800 text-[11px] font-medium px-2.5 py-1 rounded-lg flex items-center gap-1">
+            <i data-lucide="flame" class="w-3 h-3 text-amber-400"></i> Forced Checkmate
+          </span>
+          <span class="bg-slate-950 text-slate-300 border border-slate-800 text-[11px] font-medium px-2.5 py-1 rounded-lg flex items-center gap-1">
+            <i data-lucide="zap" class="w-3 h-3 text-indigo-400"></i> Queen Sacrifice
+          </span>
+        </div>
+      </div>
+
+      <!-- AI GRANDMASTER COACH EXPLAINER -->
+      <div class="bg-gradient-to-b from-slate-900 via-slate-900/95 to-slate-950 border border-slate-800 rounded-2xl p-5 shadow-2xl flex-1 flex flex-col justify-between">
+        <div>
+          <!-- Header -->
+          <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-800">
+            <div class="flex items-center gap-2">
+              <i data-lucide="brain" class="w-5 h-5 text-indigo-400"></i>
+              <h3 class="font-bold text-sm text-slate-100">AI Coach Tactical Breakdown</h3>
+            </div>
+            <button onclick="generateAiExplanation()" id="btnAskCoach" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-lg text-xs flex items-center gap-1.5 transition shadow-lg shadow-indigo-950">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Explain How To Win
+            </button>
+          </div>
+
+          <!-- Explanation Container -->
+          <div id="aiExplanationContent" class="space-y-3 text-xs leading-relaxed">
+            <div class="bg-slate-950/70 p-3.5 rounded-xl border border-slate-800/80">
+              <h4 class="font-semibold text-indigo-300 mb-1 flex items-center gap-1.5">
+                <i data-lucide="target" class="w-4 h-4 text-indigo-400"></i> 1. Tactical Mechanic
+              </h4>
+              <p id="expMechanic" class="text-slate-300">
+                White sacrifices the Queen on <strong>f7</strong> to force the enemy King into a completely trapped box. The defending pawns block the King's escape squares.
+              </p>
+            </div>
+
+            <div class="bg-slate-950/70 p-3.5 rounded-xl border border-slate-800/80">
+              <h4 class="font-semibold text-amber-300 mb-1 flex items-center gap-1.5">
+                <i data-lucide="shield-alert" class="w-4 h-4 text-amber-400"></i> 2. Follow-Up Execution Line
+              </h4>
+              <p id="expLine" class="text-slate-300 font-mono">
+                1. Qxf7+ Kxf7 2. Nh6++ Ke8 3. Qg8# (Forced Mate in 3)
+              </p>
+            </div>
+
+            <div class="bg-slate-950/70 p-3.5 rounded-xl border border-slate-800/80">
+              <h4 class="font-semibold text-emerald-300 mb-1 flex items-center gap-1.5">
+                <i data-lucide="book-open" class="w-4 h-4 text-emerald-400"></i> 3. Historical Master Context (1900–Present)
+              </h4>
+              <p id="expHistory" class="text-slate-300">
+                This exact motif mirrors the famous 1912 attack by Edward Lasker against Sir George Thomas, where a piece sacrifice forced the enemy King all the way down the board.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center gap-2 text-[11px] text-slate-400">
+          <i data-lucide="shield-check" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+          <span>Use this analysis for game review, studying master games, and tactical drills.</span>
+        </div>
+      </div>
+
+      <!-- QUICK PRESET TACTICAL PUZZLES (1900-PRESENT) -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-xl">
+        <h3 class="font-bold text-xs text-slate-300 uppercase tracking-wider mb-3 flex items-center gap-2">
+          <i data-lucide="flame" class="w-4 h-4 text-amber-400"></i> Load Master Tactical Puzzles
+        </h3>
+
+        <div class="grid grid-cols-2 gap-2.5" id="puzzleList">
+          <!-- Dynamically populated -->
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- ================= JAVASCRIPT LOGIC ================= -->
+  <script>
+    // Global State
+    let currentFen = "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4";
+    let sideToMove = 'w';
+    let isFlipped = false;
+    let selectedSquare = null;
+
+    // Piece Map & Symbols
+    const PIECE_SYMBOLS = {
+      'p': '♟', 'r': '♜', 'n': '♞', 'b': '♝', 'q': '♛', 'k': '♚',
+      'P': '♙', 'R': '♖', 'N': '♘', 'B': '♗', 'Q': '♕', 'K': '♔'
+    };
+
+    // Historical Preset Puzzles
+    const PRESET_PUZZLES = [
+      {
+        id: 'opera',
+        title: "Morphy's Opera Mate",
+        era: "1858 Classic",
+        fen: "4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 1",
+        bestMove: "Qb8+",
+        tactic: "Queen Sac & Back-Rank Mating Net",
+        eval: "#+2",
+        winPct: 98,
+        tags: ["Queen Sacrifice", "Back-Rank Mate"],
+        mechanic: "White sacrifices the Queen on b8. Black must capture with Nxb8, enabling Rd8# smothered mate.",
+        line: "1. Qb8+ Nxb8 2. Rd8#",
+        history: "Paul Morphy executed this legendary sacrifice against the Duke of Brunswick at the Paris Opera House."
+      },
+      {
+        id: 'smothered',
+        title: "Classic Smothered Mate",
+        era: "1910s Master Motif",
+        fen: "6rk/5p1p/5P2/8/8/7Q/5PPP/5RK1 w - - 0 1",
+        bestMove: "Qxh7+",
+        tactic: "Corner King Trapping Sac",
+        eval: "#+2",
+        winPct: 99,
+        tags: ["Smothered Mate", "Rook Infiltration"],
+        mechanic: "Queen takes h7+ forces King takes h7, opening the h-file for Rh1# checkmate.",
+        line: "1. Qxh7+ Kxh7 2. Rh1#",
+        history: "Found in classic tactical textbooks from 1910 through modern grandmaster practice."
+      },
+      {
+        id: 'greekgift',
+        title: "Greek Gift Sacrifice",
+        era: "1920s Master Game",
+        fen: "r1bq1rk1/ppp2ppp/2n1p3/3p4/3P1B2/2P1P3/PP1N1PPP/R2Q1RK1 w - - 0 1",
+        bestMove: "Bxh7+",
+        tactic: "King Shield Destruction",
+        eval: "+3.8",
+        winPct: 88,
+        tags: ["Bishop Sac", "King Exposure"],
+        mechanic: "Bxh7+ tears open Black's castled kingside, followed by Ng5+ and Qh5 with decisive attack.",
+        line: "1. Bxh7+ Kxh7 2. Ng5+ Kg8 3. Qh5",
+        history: "A fundamental tactical motif analyzed extensively by Capablanca and Alekhine in the 1920s."
+      },
+      {
+        id: 'royal',
+        title: "Kasparov Royal Fork",
+        era: "1995 World Championship",
+        fen: "r2qk2r/ppp2ppp/2n5/3np3/2B5/3P1N2/PPP2PPP/R2QK2R w KQkq - 0 1",
+        bestMove: "Bxf7+",
+        tactic: "Royal Discovered Fork",
+        eval: "+2.6",
+        winPct: 78,
+        tags: ["King Overload", "Knight Fork"],
+        mechanic: "Sacrifice the Bishop on f7 to strip Black of castling rights and open a royal knight fork.",
+        line: "1. Bxf7+ Kxf7 2. Ng5+ Ke8",
+        history: "Typical aggressive dynamic play popularized by Garry Kasparov in 1990s world title matches."
+      }
+    ];
+
+    // Initialize Page
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      renderBoard();
+      renderPuzzles();
+      document.getElementById('fenInput').value = currentFen;
+    });
+
+    // Parse FEN into 8x8 Grid Array
+    function parseFen(fen) {
+      const board = Array(8).fill(null).map(() => Array(8).fill(null));
+      const parts = fen.split(' ');
+      const rows = parts[0].split('/');
+      
+      for (let r = 0; r < 8; r++) {
+        let c = 0;
+        for (let char of rows[r]) {
+          if (!isNaN(char)) {
+            c += parseInt(char, 10);
+          } else {
+            board[r][c] = char;
+            c++;
+          }
+        }
+      }
+      return { board, turn: parts[1] || 'w' };
+    }
+
+    // Render Chessboard UI
+    function renderBoard() {
+      const boardContainer = document.getElementById('chessboard');
+      boardContainer.innerHTML = '';
+      
+      const { board, turn } = parseFen(currentFen);
+      
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const displayR = isFlipped ? 7 - r : r;
+          const displayC = isFlipped ? 7 - c : c;
+          const piece = board[displayR][displayC];
+          
+          const isDarkSquare = (displayR + displayC) % 2 === 1;
+          const squareName = `${String.fromCharCode(97 + displayC)}${8 - displayR}`;
+          const isSelected = selectedSquare === squareName;
+
+          const squareDiv = document.createElement('div');
+          squareDiv.className = `relative flex items-center justify-center cursor-pointer select-none transition-all duration-150 ${
+            isDarkSquare ? 'bg-indigo-950/70' : 'bg-slate-800/80'
+          } ${isSelected ? 'ring-2 ring-indigo-400 z-10 bg-indigo-600/30' : ''} hover:brightness-125`;
+          
+          squareDiv.onclick = () => selectSquare(squareName);
+
+          // Render Rank & File Indicators
+          if (c === 0) {
+            const rankLabel = document.createElement('span');
+            rankLabel.className = `absolute top-0.5 left-1 text-[9px] font-bold ${isDarkSquare ? 'text-indigo-400/60' : 'text-slate-400'}`;
+            rankLabel.innerText = 8 - displayR;
+            squareDiv.appendChild(rankLabel);
+          }
+          if (r === 7) {
+            const fileLabel = document.createElement('span');
+            fileLabel.className = `absolute bottom-0.5 right-1 text-[9px] font-bold ${isDarkSquare ? 'text-indigo-400/60' : 'text-slate-400'}`;
+            fileLabel.innerText = String.fromCharCode(97 + displayC);
+            squareDiv.appendChild(fileLabel);
+          }
+
+          // Render Piece Symbol
+          if (piece) {
+            const pieceSpan = document.createElement('span');
+            const isWhitePiece = piece === piece.toUpperCase();
+            pieceSpan.className = `text-3xl sm:text-4xl filter drop-shadow-md transition-transform active:scale-95 ${
+              isWhitePiece ? 'text-slate-100 font-extrabold' : 'text-slate-950 font-black'
+            }`;
+            pieceSpan.style.textShadow = isWhitePiece ? '0 2px 4px rgba(0,0,0,0.8)' : '0 1px 2px rgba(255,255,255,0.4)';
+            pieceSpan.innerText = PIECE_SYMBOLS[piece];
+            squareDiv.appendChild(pieceSpan);
+          }
+
+          boardContainer.appendChild(squareDiv);
+        }
+      }
+    }
+
+    // Select Square
+    function selectSquare(square) {
+      selectedSquare = selectedSquare === square ? null : square;
+      document.getElementById('selectedSquareText').innerText = selectedSquare || 'None';
+      renderBoard();
+    }
+
+    // Toggle Side to Move
+    function setSideToMove(turn) {
+      sideToMove = turn;
+      const btnW = document.getElementById('btnTurnWhite');
+      const btnB = document.getElementById('btnTurnBlack');
+      
+      if (turn === 'w') {
+        btnW.className = "px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition bg-indigo-600 text-white shadow";
+        btnB.className = "px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition text-slate-400 hover:text-slate-200";
+      } else {
+        btnB.className = "px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition bg-indigo-600 text-white shadow";
+        btnW.className = "px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition text-slate-400 hover:text-slate-200";
+      }
+    }
+
+    // Flip Board
+    function flipBoard() {
+      isFlipped = !isFlipped;
+      renderBoard();
+    }
+
+    // Reset Board
+    function resetToInitial() {
+      currentFen = "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4";
+      document.getElementById('fenInput').value = currentFen;
+      selectedSquare = null;
+      renderBoard();
+      updateEngineAnalysis("+2.4", 70, "Nxe5", "Central Fork Motif", ["Fork", "Center Control"]);
+    }
+
+    // Load FEN
+    function setFen(fen) {
+      try {
+        currentFen = fen;
+        renderBoard();
+        simulateStockfishEval(fen);
+      } catch (e) {
+        console.error("Invalid FEN string:", e);
+      }
+    }
+
+    function loadSampleFen() {
+      setFen("r1bqk2r/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 3 4");
+      document.getElementById('fenInput').value = currentFen;
+    }
+
+    // Screenshot Image Upload & Simulation
+    function handleImageUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        document.getElementById('previewImg').src = event.target.result;
+        document.getElementById('uploadPrompt').classList.add('hidden');
+        document.getElementById('scannerOverlay').classList.remove('hidden');
+
+        // Simulate 1.5s OCR Scan
+        setTimeout(() => {
+          document.getElementById('scannerOverlay').classList.add('hidden');
+          document.getElementById('uploadSuccess').classList.remove('hidden');
+          
+          // Load Morphy's Opera Game FEN as detected result
+          loadPuzzle(PRESET_PUZZLES[0]);
+        }, 1500);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // Render Preset Puzzle Cards
+    function renderPuzzles() {
+      const container = document.getElementById('puzzleList');
+      container.innerHTML = '';
+
+      PRESET_PUZZLES.forEach(puzzle => {
+        const div = document.createElement('div');
+        div.className = "p-2.5 bg-slate-950/70 border border-slate-800 hover:border-indigo-500/80 rounded-xl cursor-pointer transition group";
+        div.onclick = () => loadPuzzle(puzzle);
+        div.innerHTML = `
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-semibold text-slate-200 group-hover:text-indigo-300">${puzzle.title}</h4>
+            <span class="text-[9px] bg-slate-900 text-slate-400 px-1.5 py-0.5 rounded">${puzzle.era}</span>
+          </div>
+          <p class="text-[10px] text-slate-400 mt-1">${puzzle.tactic}</p>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    // Load Specific Puzzle
+    function loadPuzzle(puzzle) {
+      currentFen = puzzle.fen;
+      document.getElementById('fenInput').value = currentFen;
+      renderBoard();
+
+      updateEngineAnalysis(puzzle.eval, puzzle.winPct, puzzle.bestMove, puzzle.tactic, puzzle.tags);
+      
+      document.getElementById('expMechanic').innerHTML = puzzle.mechanic;
+      document.getElementById('expLine').innerText = puzzle.line;
+      document.getElementById('expHistory').innerText = puzzle.history;
+    }
+
+    // Update Stockfish Analysis UI
+    function updateEngineAnalysis(evalScore, winPct, move, tactic, tags) {
+      document.getElementById('evalBadge').innerText = evalScore;
+      document.getElementById('spotlightMove').innerText = move;
+      document.getElementById('spotlightTactic').innerText = tactic;
+      document.getElementById('bestLineText').innerText = move;
+
+      // Update Eval Bar Height
+      document.getElementById('evalBarWhite').style.height = `${winPct}%`;
+      document.getElementById('evalBarBlack').style.height = `${100 - winPct}%`;
+      document.getElementById('evalScoreWhite').innerText = winPct > 25 ? evalScore : '';
+      document.getElementById('evalScoreBlack').innerText = winPct <= 25 ? evalScore : '';
+
+      // Update Tags
+      const tagsContainer = document.getElementById('tacticalTags');
+      tagsContainer.innerHTML = '';
+      tags.forEach(tag => {
+        const span = document.createElement('span');
+        span.className = "bg-slate-950 text-slate-300 border border-slate-800 text-[11px] font-medium px-2.5 py-1 rounded-lg flex items-center gap-1";
+        span.innerHTML = `<i data-lucide="flame" class="w-3 h-3 text-amber-400"></i> ${tag}`;
+        tagsContainer.appendChild(span);
+      });
+      lucide.createIcons();
+    }
+
+    // Simulate Dynamic Stockfish Evaluation
+    function simulateStockfishEval(fen) {
+      const isMate = fen.includes('4kb1r') || fen.includes('6rk');
+      if (isMate) {
+        updateEngineAnalysis("#+2", 98, "Qxh7+#", "Forced Checkmate Sequence", ["Checkmate", "Queen Sacrifice"]);
+      } else {
+        updateEngineAnalysis("+2.4", 72, "Nxe5", "Central Fork & Win Material", ["Knight Fork", "Tempo Attack"]);
+      }
+    }
+
+    // AI Explanation Generator
+    function generateAiExplanation() {
+      const btn = document.getElementById('btnAskCoach');
+      btn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i> Analyzing...`;
+      
+      setTimeout(() => {
+        btn.innerHTML = `<i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Explain How To Win`;
+        lucide.createIcons();
+      }, 600);
+    }
+  </script>
+</body>
+</html>
