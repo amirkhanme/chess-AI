@@ -1,639 +1,204 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Grandmaster AI Chess Coach & Tactical Assistant</title>
-  
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            brand: {
-              50: '#eef2ff',
-              500: '#6366f1',
-              600: '#4f46e5',
-              900: '#312e81',
-            }
-          }
-        }
-      }
-    }
-  </script>
-  
-  <!-- Lucide Icons -->
-  <script src="https://unpkg.com/lucide@latest"></script>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Grandmaster Study — AI Chess Professor</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;600&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light dark;
+--bg:#f3ede1;--bg2:#e8dfcd;--pn:#fffaf0;--ink:#2a2118;--mut:#6f6354;--gold:#9a6b12;--ln:#d9cdb8}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#14110d;--bg2:#1b1611;--pn:#201a14;--ink:#efe6d6;--mut:#a39880;--gold:#e0b04a;--ln:#372d20}}
+:root[data-theme=dark]{--bg:#14110d;--bg2:#1b1611;--pn:#201a14;--ink:#efe6d6;--mut:#a39880;--gold:#e0b04a;--ln:#372d20}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif;background:
+radial-gradient(900px 500px at 85% -10%,color-mix(in srgb,var(--gold) 20%,transparent),transparent),
+radial-gradient(700px 500px at -10% 110%,color-mix(in srgb,var(--gold) 12%,transparent),transparent),
+conic-gradient(var(--bg2) 25%,var(--bg) 0 50%,var(--bg2) 0 75%,var(--bg) 0) 0 0/72px 72px;background-color:var(--bg);background-attachment:fixed}
+h1,h2{font-family:"Cormorant Garamond",Georgia,serif;margin:0;font-weight:700}
+h1{font-size:clamp(30px,5vw,44px);letter-spacing:.01em}
+h2{font-size:22px;margin-bottom:8px;color:var(--gold)}
+header,main{max-width:1180px;margin:auto;padding:16px 20px 0}
+main{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:20px;padding-bottom:40px}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.col{display:flex;flex-direction:column;gap:16px}
+.card{background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:16px;box-shadow:0 12px 32px #0003}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.sp{justify-content:space-between}
+.mut{color:var(--mut);margin:4px 0}.mono{font-family:"IBM Plex Mono",monospace;font-size:13px}
+button{font:600 13px Inter,sans-serif;padding:8px 12px;border-radius:9px;border:1px solid var(--ln);background:var(--bg2);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--gold)}button.pri{background:var(--gold);color:#1a1209;border-color:transparent}
+button:disabled{opacity:.5;cursor:wait}
+textarea{width:100%;margin:10px 0 8px;padding:9px;border-radius:9px;border:1px solid var(--ln);background:var(--bg);color:var(--ink);font:12px "IBM Plex Mono",monospace;resize:none}
+.drop{display:flex;flex-direction:column;align-items:center;gap:2px;padding:18px;border:2px dashed var(--ln);border-radius:12px;cursor:pointer;text-align:center}
+.drop:hover{border-color:var(--gold)}.drop small{color:var(--mut)}
+.bw{display:flex;gap:10px;align-items:stretch}
+#ev{width:22px;border-radius:6px;overflow:hidden;background:#1b1612;position:relative;flex:none;border:1px solid var(--ln)}
+#evw{position:absolute;bottom:0;left:0;right:0;background:#f6efe0;transition:height .6s}
+#evt{position:absolute;left:0;right:0;top:3px;font:600 9px "IBM Plex Mono",monospace;text-align:center;color:#999}
+#bwrap{container-type:inline-size;flex:1;max-width:600px;margin:auto;position:relative}
+#bd{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border-radius:8px;overflow:hidden;border:3px solid #5a4126;box-shadow:0 8px 24px #0006}
+#ar{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.sq{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:9.6cqw;line-height:1;user-select:none;font-family:"Segoe UI Symbol","Noto Sans Symbols 2","Apple Symbols",serif}
+.l{background:#ecd9b0}.d{background:#b58863}
+.last{background-image:linear-gradient(#f6e05e77,#f6e05e77)}.sel{box-shadow:inset 0 0 0 4px #e0b04a}
+.tg::after{content:"";position:absolute;width:28%;height:28%;border-radius:50%;background:#0003}
+.tg.cap::after{width:92%;height:92%;background:none;border:5px solid #0003}
+.w{color:#fffdf5;-webkit-text-stroke:.025em #2b1d12;paint-order:stroke fill;text-shadow:0 .04em .06em #0005}
+.b{color:#17120e;-webkit-text-stroke:.012em #d9c9a8;text-shadow:0 .04em .06em #0004}
+.co{position:absolute;font:600 10px "IBM Plex Mono",monospace;font-style:normal;opacity:.75}.l .co{color:#8a6a45}.d .co{color:#f0dfbf}
+#mv{font:700 46px/1 "Cormorant Garamond",Georgia,serif;color:var(--gold);min-width:90px}
+#sc{font-weight:600}.tag{font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid var(--gold);color:var(--gold)}
+#ls{white-space:pre-wrap}
+.sch{flex:1 1 150px;padding:8px 10px;border-radius:10px;border:1px solid var(--ln);font-size:12px;opacity:.65}
+.sch b{display:block;font-size:13px}.sch.on{opacity:1;border-color:var(--gold);background:color-mix(in srgb,var(--gold) 14%,transparent)}
+</style></head><body>
+<header><h1>Grandmaster Study</h1>
+<p class="mut">Show the professor a position. It finds the best move, the plan behind it and the school of chess it comes from (1900 → today).</p></header>
+<main>
+<section><div class="card">
+ <div class="row sp"><b id="turn"></b><span class="row"><button id="sw">Switch side</button><button id="fl">Flip board</button><button id="rs">Reset</button></span></div>
+ <div class="bw" style="margin-top:12px"><div id="ev"><div id="evw" style="height:50%"></div><span id="evt">0.0</span></div>
+  <div id="bwrap"><div id="bd"></div><svg id="ar" viewBox="0 0 8 8"></svg></div></div>
+ <div class="row" style="margin-top:12px"><button class="pri" id="an">Analyze position</button><button id="pl">Play best move</button><span id="st" class="mut"></span></div>
+</div></section>
+<section class="col">
+ <div class="card"><h2>1 · Your position</h2>
+  <label id="dz" class="drop"><input type="file" id="img" accept="image/*" hidden><b>Drop, paste (Ctrl+V) or choose a screenshot</b><small>Claude reads the board for you. Always check the result.</small></label>
+  <textarea id="fen" rows="2" spellcheck="false"></textarea>
+  <div class="row"><button id="lf">Load FEN</button><span id="pre" class="row"></span></div>
+  <p id="note" class="mut"></p></div>
+ <div class="card"><h2>2 · Engine verdict</h2>
+  <div class="row" style="gap:16px"><div id="mv">—</div><div><div id="sc">Not analyzed yet</div><div id="tg" class="row"></div></div></div>
+  <p id="ln" class="mono mut"></p></div>
+ <div class="card"><h2>3 · The professor’s lesson</h2><div id="ls">Press “Analyze position”.</div></div>
+ <div class="card"><h2>Schools of chess, 1900 → today</h2><div id="sch" class="row"></div><p id="sd" class="mut"></p></div>
+</section></main>
+<script>
+const $=s=>document.querySelector(s);
+let g=new Chess(),home="",flip=false,sel=null,last=null,best=null,busy=false,SM=null;
+(async()=>{try{SM=await claude.use("sample")}catch(e){}})();
+const GL={k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟\uFE0E"},V={p:100,n:320,b:330,r:500,q:900,k:0};
+const S=[["Classical","1900–1920","Steinitz, Lasker, Capablanca","Develop fast, fight for the centre, attack only when you are ahead in development."],
+["Hypermodern","1920–1940","Nimzowitsch, Réti, Alekhine","Control the centre from a distance, use prophylaxis, blockade and dynamic piece play."],
+["Soviet school","1940–1970","Botvinnik, Tal, Petrosian","Plan from the pawn structure, keep the initiative, sacrifice for the attack."],
+["Positional squeeze","1970–1985","Fischer, Karpov","Small advantages: space, restricting the opponent, perfect endgame technique."],
+["Dynamic era","1985–2000","Kasparov, Anand","Deep preparation. Initiative and activity are worth more than material."],
+["Engine era","2000–today","Carlsen, Stockfish, AlphaZero","Active king, flexible pawn pushes, concrete calculation over general rules."]];
+const PR=[["Opera mate","4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 1"],["Smothered mate","6rk/6pp/8/4N3/8/8/6PP/6K1 w - - 0 1"],
+["Italian game","r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 0 1"],["Lucena endgame","1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1"]];
 
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;600&display=swap');
-    body { font-family: 'Inter', sans-serif; }
-    .font-mono { font-family: 'Fira Code', monospace; }
-    
-    /* Custom Scrollbars */
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #0f172a; }
-    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
-    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+/* ---------- board ---------- */
+function draw(){const bd=$("#bd");bd.innerHTML="";const B=g.board(),tg=sel?g.moves({square:sel,verbose:true}):[];
+ for(let i=0;i<64;i++){const r=flip?7-(i>>3):i>>3,c=flip?7-(i&7):i&7,p=B[r][c],n="abcdefgh"[c]+(8-r),d=document.createElement("div"),t=tg.find(m=>m.to==n);
+  d.className="sq "+((r+c)%2?"d":"l")+(n==sel?" sel":"")+(last&&(n==last.from||n==last.to)?" last":"")+(t?" tg"+(t.captured?" cap":""):"");
+  if(p)d.innerHTML=`<span class="${p.color}">${GL[p.type]}</span>`;
+  if(!(i&7))d.insertAdjacentHTML("beforeend",`<i class="co" style="left:3px;top:2px">${8-r}</i>`);
+  if(i>55)d.insertAdjacentHTML("beforeend",`<i class="co" style="right:3px;bottom:1px">${"abcdefgh"[c]}</i>`);
+  d.onclick=()=>click(n);bd.appendChild(d)}
+ arrow();$("#turn").textContent=g.turn()=="w"?"White to move":"Black to move";$("#fen").value=g.fen()}
+function click(n){const m=sel&&g.moves({square:sel,verbose:true}).find(x=>x.to==n);
+ if(m){last=g.move({from:sel,to:n,promotion:"q"});sel=null;best=null;$("#st").textContent="Position changed. Press Analyze.";draw();return}
+ const p=g.get(n);sel=p&&p.color==g.turn()?n:null;draw()}
+function arrow(){const s=$("#ar");s.innerHTML="";if(!best)return;
+ const f=x=>{const c="abcdefgh".indexOf(x[0]),r=8-x[1];return[(flip?7-c:c)+.5,(flip?7-r:r)+.5]};
+ const a=f(best.from),b=f(best.to),dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,e=[b[0]-ux*.3,b[1]-uy*.3];
+ s.innerHTML=`<g fill="#2fa46b" stroke="#2fa46b" opacity=".88"><line x1="${a[0]}" y1="${a[1]}" x2="${e[0]}" y2="${e[1]}" stroke-width=".16" stroke-linecap="round"/><polygon stroke="none" points="${b[0]},${b[1]} ${e[0]-uy*.22},${e[1]+ux*.22} ${e[0]+uy*.22},${e[1]-ux*.22}"/></g>`}
+function note(t){$("#note").textContent=t}
+function load(f){f=f.trim().replace(/\s+/g," ");if(f.split(" ").length==1)f+=" w - - 0 1";
+ const v=new Chess().validate_fen(f);if(!v.valid){note("This FEN has a problem: "+v.error);return false}
+ g=new Chess(f);home=f;sel=last=best=null;clearOut();note("");draw();return true}
+function clearOut(){$("#mv").textContent="—";$("#sc").textContent="Not analyzed yet";$("#tg").innerHTML="";$("#ln").textContent="";$("#ls").textContent="Press “Analyze position”.";$("#st").textContent=""}
 
-    /* Scanner Effect Animation */
-    @keyframes scan {
-      0% { top: 0%; opacity: 0.8; }
-      50% { top: 95%; opacity: 1; }
-      100% { top: 0%; opacity: 0.8; }
-    }
-    .animate-scan {
-      animation: scan 2s ease-in-out infinite;
-    }
-  </style>
-</head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+/* ---------- engine: alpha-beta + quiescence ---------- */
+let T0,TL,stop,nodes;
+function ev(g){let s=0;const B=g.board();
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){const p=B[r][c];if(!p)continue;let v=V[p.type];const cd=7-Math.abs(c-3.5)-Math.abs(r-3.5);
+  if(p.type=="n"||p.type=="b")v+=cd*4;else if(p.type=="q")v+=cd;else if(p.type=="p")v+=(p.color=="w"?6-r:r-1)*7+(c>1&&c<6?cd:0);
+  s+=p.color=="w"?v:-v}
+ return g.turn()=="w"?s:-s}
+const ord=ms=>ms.map(m=>[m,(m.captured?1000+10*V[m.captured]-V[m.piece]/10:0)+(m.promotion?800:0)+(/[+#]/.test(m.san)?500:0)]).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+function q(g,a,b,d){const s=ev(g);if(d<=0||s>=b)return s;if(s>a)a=s;
+ for(const m of ord(g.moves({verbose:true}).filter(m=>m.captured))){g.move(m);const v=-q(g,-b,-a,d-1);g.undo();if(v>=b)return v;if(v>a)a=v}return a}
+function ab(g,d,a,b,ply){if(stop)return 0;if(++nodes%256==0&&performance.now()-T0>TL){stop=true;return 0}
+ const ms=g.moves({verbose:true});if(!ms.length)return g.in_check()?-30000+ply:0;if(g.insufficient_material())return 0;
+ if(g.in_check()&&ply<10)d++;if(d<=0)return q(g,a,b,4);
+ for(const m of ord(ms)){g.move(m);const v=-ab(g,d-1,-b,-a,ply+1);g.undo();if(stop)return 0;if(v>=b)return b;if(v>a)a=v}return a}
+function think(g,ms,maxD){T0=performance.now();TL=ms;stop=false;nodes=0;const root=ord(g.moves({verbose:true}));let best=null,sc=0,d=0;
+ for(let k=1;k<=maxD;k++){let bs=-1e9,bm=null,a=-1e9;
+  for(const m of root){g.move(m);const v=-ab(g,k-1,-1e9,-a,1);g.undo();if(stop)break;if(v>bs){bs=v;bm=m}if(v>a)a=v}
+  if(stop)break;best=bm;sc=bs;d=k;root.splice(root.indexOf(bm),1);root.unshift(bm);if(Math.abs(sc)>29000)break}
+ return{m:best,s:sc,d}}
 
-  <!-- ================= TOP NAVBAR ================= -->
-  <header className="border-b border-slate-800 bg-slate-900/80 backdrop-blur-md sticky top-0 z-50 px-4 sm:px-8 py-3.5 flex items-center justify-between">
-    <div class="flex items-center gap-3">
-      <div class="bg-gradient-to-tr from-indigo-600 via-purple-600 to-emerald-400 p-2.5 rounded-xl shadow-lg shadow-indigo-950/50 flex items-center justify-center">
-        <i data-lucide="brain" class="w-6 h-6 text-white"></i>
-      </div>
-      <div>
-        <div class="flex items-center gap-2">
-          <h1 class="font-bold text-lg tracking-wide bg-gradient-to-r from-white via-slate-200 to-indigo-400 bg-clip-text text-transparent">
-            Grandmaster AI Vision
-          </h1>
-          <span class="text-[10px] font-semibold bg-indigo-950 text-indigo-400 border border-indigo-800/60 px-2 py-0.5 rounded-full uppercase tracking-wider">
-            Stockfish 16+ Hybrid
-          </span>
-        </div>
-        <p class="text-xs text-slate-400">Tactical Screenshot Assistant & Historical Grandmaster Explainer</p>
-      </div>
-    </div>
+/* ---------- strategy coach ---------- */
+function feats(fen){const t=new Chess(fen),us=t.turn(),them=us=="w"?"b":"w",m={w:0,b:0},P={w:[],b:[]},K={};let np=0;
+ t.board().forEach((row,r)=>row.forEach((p,c)=>{if(!p)return;m[p.color]+=V[p.type];if(p.type=="p")P[p.color].push([r,c]);else if(p.type=="k")K[p.color]=[r,c];else np+=V[p.type]}));
+ const passed=P[us].filter(([r,c])=>!P[them].some(([r2,c2])=>Math.abs(c2-c)<2&&(us=="w"?r2<r:r2>r))).length;
+ const fs=P[them].map(x=>x[1]),weakT=fs.filter((f,i)=>fs.indexOf(f)!=i).length+[...new Set(fs)].filter(f=>!fs.includes(f-1)&&!fs.includes(f+1)).length;
+ const phase=np<2600?"endgame":np<4800?"middlegame":"opening";
+ return{diff:m[us]-m[them],passed,weakT,phase,kc:!!K[them]&&K[them][1]>2&&K[them][1]<6&&phase!="endgame"}}
+function plan(F,mt){return mt?[2,"Attack the king","The position is tactical: calculate the forcing line to the very end. Tal and Alekhine won by calculation, not by general rules."]
+:F.diff>=300?[0,"Convert the extra material","Capablanca’s rule: trade pieces (not pawns) and allow no counterplay."]
+:F.diff<=-300?[5,"Fight for counterplay","Engines show that piece activity and king safety can compensate for material. Keep the position complicated."]
+:F.phase=="endgame"&&F.passed?[3,"Push the passed pawn","Karpov and Capablanca endgame technique: activate the king, keep the rook behind the passed pawn."]
+:F.kc?[0,"Punish the king in the centre","Classical principle (Steinitz, Lasker): open the centre while the enemy king has not castled."]
+:F.weakT>1?[1,"Target the weak pawns","Nimzowitsch: blockade and attack weak pawns, but first improve every piece."]
+:[3,"Improve your worst piece","Karpov and Petrosian prophylaxis: reduce counterplay, improve slowly, wait for the error."]}
+function schools(i){$("#sch").innerHTML=S.map((s,k)=>`<div class="sch${k==i?" on":""}"><b>${s[0]}</b>${s[1]}</div>`).join("");
+ $("#sd").textContent=i>=0?`${S[i][0]} — ${S[i][2]}. ${S[i][3]}`:"The professor highlights the school that matches your position."}
 
-    <!-- Quick Stat Badges -->
-    <div class="hidden md:flex items-center gap-4">
-      <div class="flex items-center gap-2 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl text-xs">
-        <i data-lucide="database" class="w-4 h-4 text-emerald-400"></i>
-        <span class="text-slate-300">Tactics Database: <strong class="text-emerald-400 font-mono">1900–2026</strong></span>
-      </div>
-      <div class="flex items-center gap-2 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl text-xs">
-        <i data-lucide="cpu" class="w-4 h-4 text-indigo-400"></i>
-        <span class="text-slate-300">Engine Depth: <strong class="text-indigo-400 font-mono">28 Ply</strong></span>
-      </div>
-    </div>
-  </header>
+async function analyze(){
+ if(busy)return;if(g.game_over()){$("#ls").textContent="The game is over. Load another position.";return}
+ busy=true;$("#an").disabled=$("#pl").disabled=true;$("#st").textContent="Thinking…";await new Promise(r=>setTimeout(r,60));
+ const fen=g.fen(),R=think(new Chess(fen),2200,10),pg=new Chess(fen),pv=[R.m];
+ pg.move(R.m);for(let i=0;i<4&&!pg.game_over();i++){const y=think(pg,220,Math.max(2,R.d-2-i));if(!y.m)break;pv.push(y.m);pg.move(y.m)}
+ let n=+fen.split(" ")[5]||1,line="";pv.forEach((m,i)=>{if(m.color=="w")line+=n+". "+m.san+" ";else{line+=(i?"":n+"… ")+m.san+" ";n++}});
+ const m=R.m,w=g.turn()=="w"?R.s:-R.s,mate=Math.abs(R.s)>29000,mn=Math.ceil((30000-Math.abs(R.s))/2),side=g.turn()=="w"?"White":"Black";
+ const evt=mate?(R.s>0?`Mate in ${mn} for ${side}`:`${side} gets mated in ${mn}`):(w>=0?"+":"")+(w/100).toFixed(2);
+ const pct=mate?(w>0?97:3):50+50*(2/(1+Math.exp(-w/350))-1);
+ $("#evw").style.height=pct+"%";$("#evt").textContent=mate?"#"+mn:(w/100).toFixed(1);
+ const tg=[];if(mate&&R.s>0)tg.push("Forced mate");if(/[+#]/.test(m.san))tg.push("Check");if(m.captured)tg.push("Capture");if(m.promotion)tg.push("Promotion");if(/[kq]/.test(m.flags))tg.push("Castling");
+ const o=new Chess(fen);o.move(m);if(V[m.piece]>(m.captured?V[m.captured]:0)+100&&o.moves({verbose:true}).some(x=>x.to==m.to&&x.captured))tg.push("Sacrifice");
+ best=m;draw();$("#mv").textContent=m.san;$("#sc").textContent=`Move the ${({p:"pawn",n:"knight",b:"bishop",r:"rook",q:"queen",k:"king"})[m.piece]} from ${m.from} to ${m.to} · ${evt}`;
+ $("#tg").innerHTML=tg.map(t=>`<span class="tag">${t}</span>`).join("");$("#ln").textContent="Main line: "+line;
+ const F=feats(fen),pl=plan(F,mate&&R.s>0);schools(pl[0]);
+ const feat=`material ${F.diff>=0?"+":""}${F.diff/100} pawns for the side to move; phase: ${F.phase}; passed pawns: ${F.passed}; enemy king in the centre: ${F.kc?"yes":"no"}; enemy weak pawns: ${F.weakT}`;
+ await teach(fen,m.san,line,evt,feat,pl);
+ busy=false;$("#an").disabled=$("#pl").disabled=false;$("#st").textContent=""}
+async function teach(fen,san,line,evt,feat,pl){const L=$("#ls"),off=`${pl[1]}.\n${pl[2]}\n\nBest move: ${san}\nLine: ${line}\nEvaluation: ${evt}`;
+ if(!SM){L.textContent=off+"\n\n(Open this page inside Claude to get the full written lesson.)";return}
+ L.textContent="The professor is thinking…";
+ try{const r=await SM(`You are a world-class chess professor who knows every strategic school from 1900 to today. Teach a student who is stuck in this position.
+Engine-verified facts (never contradict them, never suggest other moves):
+FEN: ${fen}
+Best move: ${san}. Engine line: ${line}. Evaluation: ${evt}.
+Position features: ${feat}.
+Main idea: ${pl[1]} (${S[pl[0]][0]} school: ${S[pl[0]][2]}).
+Write in simple, clear English, plain text, max 170 words, in 4 short labelled parts: Plan; Why this move works; How to win from here; Mistake to avoid. Name a historical master game only if you are certain it is real.`,{cache:false,onText:({text})=>{L.textContent=text}});
+  if(r&&r.text)L.textContent=r.text}catch(e){L.textContent=off}}
 
-  <!-- ================= MAIN CONTAINER ================= -->
-  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+/* ---------- screenshot reading ---------- */
+async function shrink(f){const bm=await createImageBitmap(f),k=Math.min(1,1100/Math.max(bm.width,bm.height)),c=document.createElement("canvas");
+ c.width=bm.width*k;c.height=bm.height*k;c.getContext("2d").drawImage(bm,0,0,c.width,c.height);return new Promise(r=>c.toBlob(r,"image/jpeg",.88))}
+function castle(b){const f=b.split("/").map(r=>r.replace(/\d/g,x=>".".repeat(x)));let s="";
+ if(f[7][4]=="K"){if(f[7][7]=="R")s+="K";if(f[7][0]=="R")s+="Q"}if(f[0][4]=="k"){if(f[0][7]=="r")s+="k";if(f[0][0]=="r")s+="q"}return s||"-"}
+async function scan(file){
+ if(!SM){note("Reading screenshots needs Claude vision, which works when this page is opened inside Claude. Paste a FEN instead.");return}
+ note("Reading the board…");
+ try{if(!(await SM.limits()).images){note("Image reading is not available here. Paste a FEN instead.");return}
+  const j=await SM.json(`This image shows a chess position. Reply with ONLY JSON: {"board":"<FEN piece-placement field, ranks 8 to 1 as seen from White's side>","turn":"w or b (use w if unknown)"}. If the board is shown from Black's side, rotate it so the FEN is correct. Uppercase = White, lowercase = Black. Every rank must add up to exactly 8 squares.`,{images:[await shrink(file)],cache:false});
+  const b=String(j.board||"").trim(),t=j.turn=="b"?"b":"w";
+  if(load(`${b} ${t} ${castle(b)} - 0 1`)){note("Board loaded from your screenshot. Check every piece. If something is wrong, edit the FEN or use “Switch side”.");analyze()}}
+ catch(e){note("I could not read that screenshot. Try a clearer image or paste a FEN.")}}
 
-    <!-- ================= LEFT COLUMN: CHESSBOARD & SCREENSHOT SCANNER (7 COLS) ================= -->
-    <section class="lg:col-span-7 flex flex-col gap-6">
-
-      <!-- MAIN CHESSBOARD CARD -->
-      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-2xl relative">
-        
-        <!-- Board Top Controls Bar -->
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-800/80">
-          
-          <!-- Side to Move Toggle -->
-          <div class="flex items-center gap-2 bg-slate-950 p-1 rounded-xl border border-slate-800">
-            <button id="btnTurnWhite" onclick="setSideToMove('w')" class="px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition bg-indigo-600 text-white shadow">
-              <span class="w-2.5 h-2.5 rounded-full bg-white shadow-sm"></span> White to Move
-            </button>
-            <button id="btnTurnBlack" onclick="setSideToMove('b')" class="px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition text-slate-400 hover:text-slate-200">
-              <span class="w-2.5 h-2.5 rounded-full bg-slate-950 border border-slate-600"></span> Black to Move
-            </button>
-          </div>
-
-          <!-- Board Utility Actions -->
-          <div class="flex items-center gap-2">
-            <button onclick="flipBoard()" class="p-2 bg-slate-950 hover:bg-slate-800 text-slate-300 border border-slate-800 rounded-xl text-xs flex items-center gap-1.5 transition" title="Flip Board Orientation">
-              <i data-lucide="rotate-cw" class="w-4 h-4"></i>
-              <span class="hidden sm:inline">Flip</span>
-            </button>
-            <button onclick="resetToInitial()" class="p-2 bg-slate-950 hover:bg-slate-800 text-slate-300 border border-slate-800 rounded-xl text-xs flex items-center gap-1.5 transition" title="Reset Position">
-              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
-              <span class="hidden sm:inline">Reset</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- EVALUATION BAR + 8x8 CHESSBOARD GRID -->
-        <div class="flex gap-3.5 items-center justify-center">
-          
-          <!-- Vertical Stockfish Eval Bar -->
-          <div class="flex flex-col items-center h-[320px] sm:h-[420px] w-6 bg-slate-950 border border-slate-800 rounded-lg overflow-hidden relative shadow-inner">
-            <div id="evalBarBlack" class="w-full bg-slate-900 transition-all duration-700 ease-out flex items-start justify-center pt-1 text-[9px] font-extrabold text-slate-400" style="height: 35%;">
-              <span id="evalScoreBlack"></span>
-            </div>
-            <div id="evalBarWhite" class="w-full bg-gradient-to-t from-slate-200 to-white transition-all duration-700 ease-out flex items-end justify-center pb-1 text-[9px] font-extrabold text-slate-950" style="height: 65%;">
-              <span id="evalScoreWhite">+2.4</span>
-            </div>
-          </div>
-
-          <!-- 8x8 SVG/Grid Canvas Board -->
-          <div class="relative aspect-square w-full max-w-[420px] border-2 border-slate-700 rounded-xl overflow-hidden shadow-2xl bg-slate-950">
-            <div id="chessboard" class="grid grid-cols-8 grid-rows-8 w-full h-full">
-              <!-- Rendered Dynamically via JS -->
-            </div>
-
-            <!-- Best Move Overlay / Target Highlighter -->
-            <div id="bestMoveOverlay" class="pointer-events-none absolute inset-0 hidden"></div>
-          </div>
-        </div>
-
-        <!-- Board Status Footer -->
-        <div class="mt-4 pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between text-xs text-slate-400 gap-2">
-          <div class="flex items-center gap-2">
-            <i data-lucide="crosshair" class="w-4 h-4 text-indigo-400"></i>
-            <span>Selected Square: <strong id="selectedSquareText" class="text-slate-200">None</strong></span>
-          </div>
-          <div class="flex items-center gap-2">
-            <i data-lucide="zap" class="w-4 h-4 text-amber-400"></i>
-            <span>Best Calculated Line: <strong id="bestLineText" class="text-amber-300 font-mono text-sm">Qxf7#</strong></span>
-          </div>
-        </div>
-
-      </div>
-
-      <!-- SCREENSHOT UPLOAD & BOARD OCR SCANNER -->
-      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-xl">
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="font-semibold text-sm text-slate-200 flex items-center gap-2">
-            <i data-lucide="camera" class="w-4 h-4 text-indigo-400"></i> Upload Game Screenshot / FEN Loader
-          </h3>
-          <span class="text-[11px] text-slate-400">Drag & drop game photos from Chess.com or Lichess</span>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          
-          <!-- Drag & Drop Zone -->
-          <div class="relative border-2 border-dashed border-slate-800 hover:border-indigo-500/80 rounded-xl p-4 flex flex-col items-center justify-center text-center transition bg-slate-950/50 group">
-            <input type="file" id="imageInput" accept="image/*" onchange="handleImageUpload(event)" class="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-20" />
-            
-            <!-- Scanning Overlay animation -->
-            <div id="scannerOverlay" class="hidden absolute inset-0 bg-indigo-950/80 backdrop-blur-sm z-10 flex flex-col items-center justify-center rounded-xl overflow-hidden">
-              <div class="w-full h-1 bg-gradient-to-r from-transparent via-indigo-400 to-transparent absolute animate-scan"></div>
-              <i data-lucide="loader-2" class="w-8 h-8 text-indigo-400 animate-spin mb-2"></i>
-              <p class="text-xs font-semibold text-indigo-300">Reading 8x8 Board Matrix & Pieces...</p>
-              <p class="text-[10px] text-indigo-400/80">Running Computer Vision FEN OCR</p>
-            </div>
-
-            <div id="uploadPrompt" class="flex flex-col items-center gap-1.5 py-3">
-              <div class="p-2.5 bg-slate-900 rounded-full border border-slate-800 group-hover:border-indigo-500/50 transition">
-                <i data-lucide="upload-cloud" class="w-6 h-6 text-slate-400 group-hover:text-indigo-400 transition"></i>
-              </div>
-              <p class="text-xs font-semibold text-slate-200">Snap or Drag Screenshot Here</p>
-              <p class="text-[10px] text-slate-500">Supports PNG, JPG, WebP photos</p>
-            </div>
-
-            <div id="uploadSuccess" class="hidden flex items-center gap-3 w-full">
-              <img id="previewImg" src="" alt="Preview" class="w-12 h-12 object-cover rounded-lg border border-slate-700" />
-              <div class="text-left flex-1">
-                <p class="text-xs font-semibold text-slate-200">Screenshot Analyzed</p>
-                <p id="ocrConfidenceText" class="text-[10px] text-emerald-400 flex items-center gap-1">
-                  <i data-lucide="check-circle-2" class="w-3 h-3"></i> Vision Accuracy: 99.1%
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <!-- Raw FEN Input -->
-          <div class="flex flex-col gap-2">
-            <label class="text-xs text-slate-400 font-medium">Position FEN String</label>
-            <textarea
-              id="fenInput"
-              rows="3"
-              onchange="setFen(this.value)"
-              placeholder="Paste FEN position string..."
-              class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs font-mono text-indigo-400 focus:outline-none focus:border-indigo-500/80 transition resize-none"
-            ></textarea>
-            <div class="flex justify-between items-center text-[11px]">
-              <span class="text-slate-500">Updates board in real-time</span>
-              <button onclick="loadSampleFen()" class="text-indigo-400 hover:underline font-medium">Load Italian Game FEN</button>
-            </div>
-          </div>
-
-        </div>
-      </div>
-
-    </section>
-
-    <!-- ================= RIGHT COLUMN: ENGINE EVAL, AI COACH & PUZZLES (5 COLS) ================= -->
-    <section class="lg:col-span-5 flex flex-col gap-6">
-
-      <!-- STOCKFISH ENGINE EVALUATION CARD -->
-      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-xl">
-        <div class="flex items-center justify-between mb-4">
-          <h2 class="font-bold text-base text-slate-100 flex items-center gap-2">
-            <i data-lucide="award" class="w-5 h-5 text-amber-400"></i> Stockfish 16 Engine Analysis
-          </h2>
-          <span id="evalBadge" class="text-xs font-mono bg-slate-950 px-2.5 py-1 rounded-md border border-slate-800 text-emerald-400 font-bold">
-            +2.4
-          </span>
-        </div>
-
-        <!-- Winning Move Spotlight Card -->
-        <div class="bg-gradient-to-r from-indigo-950/70 via-slate-950 to-slate-950 border border-indigo-800/40 rounded-xl p-4 mb-4 flex items-center justify-between">
-          <div>
-            <span class="text-[10px] font-semibold text-indigo-400 uppercase tracking-wider block">Recommended Winning Move</span>
-            <span id="spotlightMove" class="text-2xl font-black text-white font-mono">Qxf7#</span>
-            <p id="spotlightTactic" class="text-xs text-slate-400 mt-0.5">Smothered Mate Sequence</p>
-          </div>
-          <div class="bg-indigo-500/10 p-3 rounded-full border border-indigo-500/20">
-            <i data-lucide="sparkles" class="w-6 h-6 text-indigo-400"></i>
-          </div>
-        </div>
-
-        <!-- Tactical Motif Tags -->
-        <div id="tacticalTags" class="flex flex-wrap gap-1.5">
-          <span class="bg-slate-950 text-slate-300 border border-slate-800 text-[11px] font-medium px-2.5 py-1 rounded-lg flex items-center gap-1">
-            <i data-lucide="flame" class="w-3 h-3 text-amber-400"></i> Forced Checkmate
-          </span>
-          <span class="bg-slate-950 text-slate-300 border border-slate-800 text-[11px] font-medium px-2.5 py-1 rounded-lg flex items-center gap-1">
-            <i data-lucide="zap" class="w-3 h-3 text-indigo-400"></i> Queen Sacrifice
-          </span>
-        </div>
-      </div>
-
-      <!-- AI GRANDMASTER COACH EXPLAINER -->
-      <div class="bg-gradient-to-b from-slate-900 via-slate-900/95 to-slate-950 border border-slate-800 rounded-2xl p-5 shadow-2xl flex-1 flex flex-col justify-between">
-        <div>
-          <!-- Header -->
-          <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-800">
-            <div class="flex items-center gap-2">
-              <i data-lucide="brain" class="w-5 h-5 text-indigo-400"></i>
-              <h3 class="font-bold text-sm text-slate-100">AI Coach Tactical Breakdown</h3>
-            </div>
-            <button onclick="generateAiExplanation()" id="btnAskCoach" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold rounded-lg text-xs flex items-center gap-1.5 transition shadow-lg shadow-indigo-950">
-              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Explain How To Win
-            </button>
-          </div>
-
-          <!-- Explanation Container -->
-          <div id="aiExplanationContent" class="space-y-3 text-xs leading-relaxed">
-            <div class="bg-slate-950/70 p-3.5 rounded-xl border border-slate-800/80">
-              <h4 class="font-semibold text-indigo-300 mb-1 flex items-center gap-1.5">
-                <i data-lucide="target" class="w-4 h-4 text-indigo-400"></i> 1. Tactical Mechanic
-              </h4>
-              <p id="expMechanic" class="text-slate-300">
-                White sacrifices the Queen on <strong>f7</strong> to force the enemy King into a completely trapped box. The defending pawns block the King's escape squares.
-              </p>
-            </div>
-
-            <div class="bg-slate-950/70 p-3.5 rounded-xl border border-slate-800/80">
-              <h4 class="font-semibold text-amber-300 mb-1 flex items-center gap-1.5">
-                <i data-lucide="shield-alert" class="w-4 h-4 text-amber-400"></i> 2. Follow-Up Execution Line
-              </h4>
-              <p id="expLine" class="text-slate-300 font-mono">
-                1. Qxf7+ Kxf7 2. Nh6++ Ke8 3. Qg8# (Forced Mate in 3)
-              </p>
-            </div>
-
-            <div class="bg-slate-950/70 p-3.5 rounded-xl border border-slate-800/80">
-              <h4 class="font-semibold text-emerald-300 mb-1 flex items-center gap-1.5">
-                <i data-lucide="book-open" class="w-4 h-4 text-emerald-400"></i> 3. Historical Master Context (1900–Present)
-              </h4>
-              <p id="expHistory" class="text-slate-300">
-                This exact motif mirrors the famous 1912 attack by Edward Lasker against Sir George Thomas, where a piece sacrifice forced the enemy King all the way down the board.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center gap-2 text-[11px] text-slate-400">
-          <i data-lucide="shield-check" class="w-4 h-4 text-emerald-400 shrink-0"></i>
-          <span>Use this analysis for game review, studying master games, and tactical drills.</span>
-        </div>
-      </div>
-
-      <!-- QUICK PRESET TACTICAL PUZZLES (1900-PRESENT) -->
-      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-xl">
-        <h3 class="font-bold text-xs text-slate-300 uppercase tracking-wider mb-3 flex items-center gap-2">
-          <i data-lucide="flame" class="w-4 h-4 text-amber-400"></i> Load Master Tactical Puzzles
-        </h3>
-
-        <div class="grid grid-cols-2 gap-2.5" id="puzzleList">
-          <!-- Dynamically populated -->
-        </div>
-      </div>
-
-    </section>
-
-  </main>
-
-  <!-- ================= JAVASCRIPT LOGIC ================= -->
-  <script>
-    // Global State
-    let currentFen = "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4";
-    let sideToMove = 'w';
-    let isFlipped = false;
-    let selectedSquare = null;
-
-    // Piece Map & Symbols
-    const PIECE_SYMBOLS = {
-      'p': '♟', 'r': '♜', 'n': '♞', 'b': '♝', 'q': '♛', 'k': '♚',
-      'P': '♙', 'R': '♖', 'N': '♘', 'B': '♗', 'Q': '♕', 'K': '♔'
-    };
-
-    // Historical Preset Puzzles
-    const PRESET_PUZZLES = [
-      {
-        id: 'opera',
-        title: "Morphy's Opera Mate",
-        era: "1858 Classic",
-        fen: "4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 1",
-        bestMove: "Qb8+",
-        tactic: "Queen Sac & Back-Rank Mating Net",
-        eval: "#+2",
-        winPct: 98,
-        tags: ["Queen Sacrifice", "Back-Rank Mate"],
-        mechanic: "White sacrifices the Queen on b8. Black must capture with Nxb8, enabling Rd8# smothered mate.",
-        line: "1. Qb8+ Nxb8 2. Rd8#",
-        history: "Paul Morphy executed this legendary sacrifice against the Duke of Brunswick at the Paris Opera House."
-      },
-      {
-        id: 'smothered',
-        title: "Classic Smothered Mate",
-        era: "1910s Master Motif",
-        fen: "6rk/5p1p/5P2/8/8/7Q/5PPP/5RK1 w - - 0 1",
-        bestMove: "Qxh7+",
-        tactic: "Corner King Trapping Sac",
-        eval: "#+2",
-        winPct: 99,
-        tags: ["Smothered Mate", "Rook Infiltration"],
-        mechanic: "Queen takes h7+ forces King takes h7, opening the h-file for Rh1# checkmate.",
-        line: "1. Qxh7+ Kxh7 2. Rh1#",
-        history: "Found in classic tactical textbooks from 1910 through modern grandmaster practice."
-      },
-      {
-        id: 'greekgift',
-        title: "Greek Gift Sacrifice",
-        era: "1920s Master Game",
-        fen: "r1bq1rk1/ppp2ppp/2n1p3/3p4/3P1B2/2P1P3/PP1N1PPP/R2Q1RK1 w - - 0 1",
-        bestMove: "Bxh7+",
-        tactic: "King Shield Destruction",
-        eval: "+3.8",
-        winPct: 88,
-        tags: ["Bishop Sac", "King Exposure"],
-        mechanic: "Bxh7+ tears open Black's castled kingside, followed by Ng5+ and Qh5 with decisive attack.",
-        line: "1. Bxh7+ Kxh7 2. Ng5+ Kg8 3. Qh5",
-        history: "A fundamental tactical motif analyzed extensively by Capablanca and Alekhine in the 1920s."
-      },
-      {
-        id: 'royal',
-        title: "Kasparov Royal Fork",
-        era: "1995 World Championship",
-        fen: "r2qk2r/ppp2ppp/2n5/3np3/2B5/3P1N2/PPP2PPP/R2QK2R w KQkq - 0 1",
-        bestMove: "Bxf7+",
-        tactic: "Royal Discovered Fork",
-        eval: "+2.6",
-        winPct: 78,
-        tags: ["King Overload", "Knight Fork"],
-        mechanic: "Sacrifice the Bishop on f7 to strip Black of castling rights and open a royal knight fork.",
-        line: "1. Bxf7+ Kxf7 2. Ng5+ Ke8",
-        history: "Typical aggressive dynamic play popularized by Garry Kasparov in 1990s world title matches."
-      }
-    ];
-
-    // Initialize Page
-    window.addEventListener('DOMContentLoaded', () => {
-      lucide.createIcons();
-      renderBoard();
-      renderPuzzles();
-      document.getElementById('fenInput').value = currentFen;
-    });
-
-    // Parse FEN into 8x8 Grid Array
-    function parseFen(fen) {
-      const board = Array(8).fill(null).map(() => Array(8).fill(null));
-      const parts = fen.split(' ');
-      const rows = parts[0].split('/');
-      
-      for (let r = 0; r < 8; r++) {
-        let c = 0;
-        for (let char of rows[r]) {
-          if (!isNaN(char)) {
-            c += parseInt(char, 10);
-          } else {
-            board[r][c] = char;
-            c++;
-          }
-        }
-      }
-      return { board, turn: parts[1] || 'w' };
-    }
-
-    // Render Chessboard UI
-    function renderBoard() {
-      const boardContainer = document.getElementById('chessboard');
-      boardContainer.innerHTML = '';
-      
-      const { board, turn } = parseFen(currentFen);
-      
-      for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-          const displayR = isFlipped ? 7 - r : r;
-          const displayC = isFlipped ? 7 - c : c;
-          const piece = board[displayR][displayC];
-          
-          const isDarkSquare = (displayR + displayC) % 2 === 1;
-          const squareName = `${String.fromCharCode(97 + displayC)}${8 - displayR}`;
-          const isSelected = selectedSquare === squareName;
-
-          const squareDiv = document.createElement('div');
-          squareDiv.className = `relative flex items-center justify-center cursor-pointer select-none transition-all duration-150 ${
-            isDarkSquare ? 'bg-indigo-950/70' : 'bg-slate-800/80'
-          } ${isSelected ? 'ring-2 ring-indigo-400 z-10 bg-indigo-600/30' : ''} hover:brightness-125`;
-          
-          squareDiv.onclick = () => selectSquare(squareName);
-
-          // Render Rank & File Indicators
-          if (c === 0) {
-            const rankLabel = document.createElement('span');
-            rankLabel.className = `absolute top-0.5 left-1 text-[9px] font-bold ${isDarkSquare ? 'text-indigo-400/60' : 'text-slate-400'}`;
-            rankLabel.innerText = 8 - displayR;
-            squareDiv.appendChild(rankLabel);
-          }
-          if (r === 7) {
-            const fileLabel = document.createElement('span');
-            fileLabel.className = `absolute bottom-0.5 right-1 text-[9px] font-bold ${isDarkSquare ? 'text-indigo-400/60' : 'text-slate-400'}`;
-            fileLabel.innerText = String.fromCharCode(97 + displayC);
-            squareDiv.appendChild(fileLabel);
-          }
-
-          // Render Piece Symbol
-          if (piece) {
-            const pieceSpan = document.createElement('span');
-            const isWhitePiece = piece === piece.toUpperCase();
-            pieceSpan.className = `text-3xl sm:text-4xl filter drop-shadow-md transition-transform active:scale-95 ${
-              isWhitePiece ? 'text-slate-100 font-extrabold' : 'text-slate-950 font-black'
-            }`;
-            pieceSpan.style.textShadow = isWhitePiece ? '0 2px 4px rgba(0,0,0,0.8)' : '0 1px 2px rgba(255,255,255,0.4)';
-            pieceSpan.innerText = PIECE_SYMBOLS[piece];
-            squareDiv.appendChild(pieceSpan);
-          }
-
-          boardContainer.appendChild(squareDiv);
-        }
-      }
-    }
-
-    // Select Square
-    function selectSquare(square) {
-      selectedSquare = selectedSquare === square ? null : square;
-      document.getElementById('selectedSquareText').innerText = selectedSquare || 'None';
-      renderBoard();
-    }
-
-    // Toggle Side to Move
-    function setSideToMove(turn) {
-      sideToMove = turn;
-      const btnW = document.getElementById('btnTurnWhite');
-      const btnB = document.getElementById('btnTurnBlack');
-      
-      if (turn === 'w') {
-        btnW.className = "px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition bg-indigo-600 text-white shadow";
-        btnB.className = "px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition text-slate-400 hover:text-slate-200";
-      } else {
-        btnB.className = "px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition bg-indigo-600 text-white shadow";
-        btnW.className = "px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition text-slate-400 hover:text-slate-200";
-      }
-    }
-
-    // Flip Board
-    function flipBoard() {
-      isFlipped = !isFlipped;
-      renderBoard();
-    }
-
-    // Reset Board
-    function resetToInitial() {
-      currentFen = "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4";
-      document.getElementById('fenInput').value = currentFen;
-      selectedSquare = null;
-      renderBoard();
-      updateEngineAnalysis("+2.4", 70, "Nxe5", "Central Fork Motif", ["Fork", "Center Control"]);
-    }
-
-    // Load FEN
-    function setFen(fen) {
-      try {
-        currentFen = fen;
-        renderBoard();
-        simulateStockfishEval(fen);
-      } catch (e) {
-        console.error("Invalid FEN string:", e);
-      }
-    }
-
-    function loadSampleFen() {
-      setFen("r1bqk2r/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 3 4");
-      document.getElementById('fenInput').value = currentFen;
-    }
-
-    // Screenshot Image Upload & Simulation
-    function handleImageUpload(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        document.getElementById('previewImg').src = event.target.result;
-        document.getElementById('uploadPrompt').classList.add('hidden');
-        document.getElementById('scannerOverlay').classList.remove('hidden');
-
-        // Simulate 1.5s OCR Scan
-        setTimeout(() => {
-          document.getElementById('scannerOverlay').classList.add('hidden');
-          document.getElementById('uploadSuccess').classList.remove('hidden');
-          
-          // Load Morphy's Opera Game FEN as detected result
-          loadPuzzle(PRESET_PUZZLES[0]);
-        }, 1500);
-      };
-      reader.readAsDataURL(file);
-    }
-
-    // Render Preset Puzzle Cards
-    function renderPuzzles() {
-      const container = document.getElementById('puzzleList');
-      container.innerHTML = '';
-
-      PRESET_PUZZLES.forEach(puzzle => {
-        const div = document.createElement('div');
-        div.className = "p-2.5 bg-slate-950/70 border border-slate-800 hover:border-indigo-500/80 rounded-xl cursor-pointer transition group";
-        div.onclick = () => loadPuzzle(puzzle);
-        div.innerHTML = `
-          <div class="flex items-center justify-between">
-            <h4 class="text-xs font-semibold text-slate-200 group-hover:text-indigo-300">${puzzle.title}</h4>
-            <span class="text-[9px] bg-slate-900 text-slate-400 px-1.5 py-0.5 rounded">${puzzle.era}</span>
-          </div>
-          <p class="text-[10px] text-slate-400 mt-1">${puzzle.tactic}</p>
-        `;
-        container.appendChild(div);
-      });
-    }
-
-    // Load Specific Puzzle
-    function loadPuzzle(puzzle) {
-      currentFen = puzzle.fen;
-      document.getElementById('fenInput').value = currentFen;
-      renderBoard();
-
-      updateEngineAnalysis(puzzle.eval, puzzle.winPct, puzzle.bestMove, puzzle.tactic, puzzle.tags);
-      
-      document.getElementById('expMechanic').innerHTML = puzzle.mechanic;
-      document.getElementById('expLine').innerText = puzzle.line;
-      document.getElementById('expHistory').innerText = puzzle.history;
-    }
-
-    // Update Stockfish Analysis UI
-    function updateEngineAnalysis(evalScore, winPct, move, tactic, tags) {
-      document.getElementById('evalBadge').innerText = evalScore;
-      document.getElementById('spotlightMove').innerText = move;
-      document.getElementById('spotlightTactic').innerText = tactic;
-      document.getElementById('bestLineText').innerText = move;
-
-      // Update Eval Bar Height
-      document.getElementById('evalBarWhite').style.height = `${winPct}%`;
-      document.getElementById('evalBarBlack').style.height = `${100 - winPct}%`;
-      document.getElementById('evalScoreWhite').innerText = winPct > 25 ? evalScore : '';
-      document.getElementById('evalScoreBlack').innerText = winPct <= 25 ? evalScore : '';
-
-      // Update Tags
-      const tagsContainer = document.getElementById('tacticalTags');
-      tagsContainer.innerHTML = '';
-      tags.forEach(tag => {
-        const span = document.createElement('span');
-        span.className = "bg-slate-950 text-slate-300 border border-slate-800 text-[11px] font-medium px-2.5 py-1 rounded-lg flex items-center gap-1";
-        span.innerHTML = `<i data-lucide="flame" class="w-3 h-3 text-amber-400"></i> ${tag}`;
-        tagsContainer.appendChild(span);
-      });
-      lucide.createIcons();
-    }
-
-    // Simulate Dynamic Stockfish Evaluation
-    function simulateStockfishEval(fen) {
-      const isMate = fen.includes('4kb1r') || fen.includes('6rk');
-      if (isMate) {
-        updateEngineAnalysis("#+2", 98, "Qxh7+#", "Forced Checkmate Sequence", ["Checkmate", "Queen Sacrifice"]);
-      } else {
-        updateEngineAnalysis("+2.4", 72, "Nxe5", "Central Fork & Win Material", ["Knight Fork", "Tempo Attack"]);
-      }
-    }
-
-    // AI Explanation Generator
-    function generateAiExplanation() {
-      const btn = document.getElementById('btnAskCoach');
-      btn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i> Analyzing...`;
-      
-      setTimeout(() => {
-        btn.innerHTML = `<i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Explain How To Win`;
-        lucide.createIcons();
-      }, 600);
-    }
-  </script>
-</body>
-</html>
+/* ---------- wiring ---------- */
+$("#an").onclick=analyze;
+$("#pl").onclick=()=>{if(best){last=g.move(best);best=null;sel=null;draw();$("#st").textContent="Played. Press Analyze for the reply."}else $("#st").textContent="Analyze first."};
+$("#fl").onclick=()=>{flip=!flip;draw()};$("#rs").onclick=()=>home&&load(home);
+$("#sw").onclick=()=>{const p=g.fen().split(" ");p[1]=p[1]=="w"?"b":"w";p[3]="-";g=new Chess(p.join(" "));best=null;clearOut();draw()};
+$("#lf").onclick=()=>load($("#fen").value);
+$("#img").onchange=e=>e.target.files[0]&&scan(e.target.files[0]);
+["dragover","drop"].forEach(t=>$("#dz").addEventListener(t,e=>{e.preventDefault();if(t=="drop"&&e.dataTransfer.files[0])scan(e.dataTransfer.files[0])}));
+addEventListener("paste",e=>{const f=e.clipboardData&&e.clipboardData.files[0];if(f&&f.type.startsWith("image/"))scan(f)});
+PR.forEach(p=>{const b=document.createElement("button");b.textContent=p[0];b.onclick=()=>load(p[1]);$("#pre").appendChild(b)});
+schools(-1);load(PR[0][1]);
+</script></body></html>
