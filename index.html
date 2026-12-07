@@ -59,7 +59,7 @@ textarea{width:100%;margin:10px 0 8px;padding:9px;border-radius:9px;border:1px s
  <div class="row sp"><b id="turn"></b><span class="row"><button id="sw">Switch side</button><button id="fl">Flip board</button><button id="rs">Reset</button></span></div>
  <div class="bw" style="margin-top:12px"><div id="ev"><div id="evw" style="height:50%"></div><span id="evt">0.0</span></div>
   <div id="bwrap"><div id="bd"></div><svg id="ar" viewBox="0 0 8 8"></svg></div></div>
- <div class="row" style="margin-top:12px"><button class="pri" id="an">Analyze position</button><button id="pl">Play best move</button><span id="st" class="mut"></span></div>
+ <div class="row" style="margin-top:12px"><button class="pri" id="an">Analyze position</button><button id="pl">Play best move</button><button id="un">Undo</button><button class="pri" id="mt">Fastest checkmate</button><select id="mn" title="How many moves to search"><option value="4">Mate within 3–4 moves</option><option value="6">Mate within 5–6 moves</option></select><button id="mt">Find checkmate</button><span id="st" class="mut"></span></div>
 </div></section>
 <section class="col">
  <div class="card"><h2>1 · Your position</h2>
@@ -75,7 +75,7 @@ textarea{width:100%;margin:10px 0 8px;padding:9px;border-radius:9px;border:1px s
 </section></main>
 <script>
 const $=s=>document.querySelector(s);
-let g=new Chess(),home="",flip=false,sel=null,last=null,best=null,busy=false,SM=null;
+let MQ=[],g=new Chess(),home="",flip=false,sel=null,last=null,best=null,busy=false,SM=null;
 (async()=>{try{SM=await claude.use("sample")}catch(e){}})();
 const GL={k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟\uFE0E"},V={p:100,n:320,b:330,r:500,q:900,k:0};
 const S=[["Classical","1900–1920","Steinitz, Lasker, Capablanca","Develop fast, fight for the centre, attack only when you are ahead in development."],
@@ -97,7 +97,7 @@ function draw(){const bd=$("#bd");bd.innerHTML="";const B=g.board(),tg=sel?g.mov
   d.onclick=()=>click(n);bd.appendChild(d)}
  arrow();$("#turn").textContent=g.turn()=="w"?"White to move":"Black to move";$("#fen").value=g.fen()}
 function click(n){const m=sel&&g.moves({square:sel,verbose:true}).find(x=>x.to==n);
- if(m){last=g.move({from:sel,to:n,promotion:"q"});sel=null;best=null;$("#st").textContent="Position changed. Press Analyze.";draw();return}
+ if(m){last=g.move({from:sel,to:n,promotion:"q"});sel=null;best=null;MQ=[];$("#st").textContent="Position changed. Press Analyze.";draw();return}
  const p=g.get(n);sel=p&&p.color==g.turn()?n:null;draw()}
 function arrow(){const s=$("#ar");s.innerHTML="";if(!best)return;
  const f=x=>{const c="abcdefgh".indexOf(x[0]),r=8-x[1];return[(flip?7-c:c)+.5,(flip?7-r:r)+.5]};
@@ -107,7 +107,7 @@ function note(t){$("#note").textContent=t}
 function load(f){f=f.trim().replace(/\s+/g," ");if(f.split(" ").length==1)f+=" w - - 0 1";
  const v=new Chess().validate_fen(f);if(!v.valid){note("This FEN has a problem: "+v.error);return false}
  g=new Chess(f);home=f;sel=last=best=null;clearOut();note("");draw();return true}
-function clearOut(){$("#mv").textContent="—";$("#sc").textContent="Not analyzed yet";$("#tg").innerHTML="";$("#ln").textContent="";$("#ls").textContent="Press “Analyze position”.";$("#st").textContent=""}
+function clearOut(){MQ=[];$("#mv").textContent="—";$("#sc").textContent="Not analyzed yet";$("#tg").innerHTML="";$("#ln").textContent="";$("#ls").textContent="Press “Analyze position”.";$("#st").textContent=""}
 
 /* ---------- engine: alpha-beta + quiescence ---------- */
 let T0,TL,stop,nodes;
@@ -129,6 +129,62 @@ function think(g,ms,maxD){T0=performance.now();TL=ms;stop=false;nodes=0;const ro
   if(stop)break;best=bm;sc=bs;d=k;root.splice(root.indexOf(bm),1);root.unshift(bm);if(Math.abs(sc)>29000)break}
  return{m:best,s:sc,d}}
 
+/* ---------- checkmate finder ---------- */
+let MT0,MTL,MTO;
+function mi(g,n){if(performance.now()-MT0>MTL){MTO=true;return null}
+ let ms=g.moves({verbose:true});if(n>2)ms=ms.filter(m=>/[+#]/.test(m.san));
+ for(const m of ord(ms)){g.move(m);let res=null;const ds=g.moves({verbose:true});
+  if(!ds.length){if(g.in_check())res=[m]}
+  else if(n>1){let L=null,ok=true;for(const d of ds){g.move(d);const r=mi(g,n-1);g.undo();if(!r){ok=false;break}if(!L||r.length>L.r.length)L={d,r}}if(ok&&L)res=[m,L.d,...L.r]}
+  g.undo();if(res)return res;if(MTO)return null}
+ return null}
+$('#mt').onclick=async()=>{if(busy||g.game_over())return;busy=true;const mx=+$('#mn').value,fen=g.fen(),side=g.turn()=='w'?'White':'Black';
+ $('#st').textContent='Searching for checkmate…';await new Promise(r=>setTimeout(r,60));
+ MT0=performance.now();MTL=10000;MTO=false;let line=null;
+ for(let k=1;k<=mx&&!line&&!MTO;k++)line=mi(new Chess(fen),k);
+ busy=false;
+ if(!line){$('#st').textContent='';$('#ls').textContent=MTO?'No forced mate found in the time limit. Press Analyze to get the best plan.':`No forced mate within ${mx} moves for ${side}. Press Analyze to get the best plan.`;return}
+ const m=line[0],mn=Math.ceil(line.length/2);let n=+fen.split(' ')[5]||1,s='';
+ line.forEach((x,i)=>{if(x.color=='w')s+=n+'. '+x.san+' ';else{s+=(i?'':n+'… ')+x.san+' ';n++}});
+ MQ=line.slice();best=MQ[0];draw();
+ $('#mv').textContent=m.san;$('#sc').textContent=`Checkmate in ${mn} · ${side} to move`;$('#tg').innerHTML='<span class="tag">Forced mate</span>';
+ $('#ln').textContent='Main line: '+s;$('#evw').style.height=(side=='White'?97:3)+'%';$('#evt').textContent='#'+mn;
+ $('#st').textContent='Press Play best move to step through the mate.';schools(2);
+ teach(fen,m.san,s,`Mate in ${mn} for ${side}`,'forced mate found by a checking-move search',plan(feats(fen),true))};
+/* ---------- fastest forced mate (checks-only search, up to 6 moves) ---------- */
+let tmo=false;
+function mate(g,n){const ms=g.moves({verbose:true});
+ for(const m of ms)if(m.san.includes("#"))return m;
+ if(n<2)return null;
+ for(const m of ord(ms)){if(!/[+#]/.test(m.san)&&n>2)continue;
+  if(++nodes%64==0&&performance.now()-T0>TL){tmo=true;return null}
+  g.move(m);const rs=g.moves({verbose:true});let ok=rs.length>0;
+  if(ok)for(const r of rs){g.move(r);const w=mate(g,n-1);g.undo();if(tmo||!w){ok=false;break}}
+  g.undo();if(tmo)return null;if(ok)return m}
+ return null}
+function mline(g,n){const L=[];let k=n;
+ while(k>0&&!tmo){let m=null;for(let j=1;j<=k;j++){m=mate(g,j);if(m){k=j;break}}
+  if(!m)break;g.move(m);L.push(m);if(m.san.includes("#"))break;
+  let br=null,bd=-1;for(const r of g.moves({verbose:true})){g.move(r);let d=99;for(let j=1;j<k;j++){if(mate(g,j)){d=j;break}}g.undo();if(tmo)break;if(d>bd){bd=d;br=r}}
+  if(!br)break;g.move(br);L.push(br);k--}
+ return L}
+function fmt(fen,pv){let n=+fen.split(" ")[5]||1,s="";pv.forEach((m,i)=>{if(m.color=="w")s+=n+". "+m.san+" ";else{s+=(i?"":n+"\u2026 ")+m.san+" ";n++}});return s}
+async function fast(){if(busy||g.game_over())return;busy=true;$("#an").disabled=$("#pl").disabled=$("#mt").disabled=true;$("#st").textContent="Searching for a forced mate\u2026";await new Promise(r=>setTimeout(r,60));
+ const fen=g.fen(),wh=g.turn()=="w";let L=[],n=0,ok=false,eng="Built-in engine";
+ if(SF){try{const r=await sfThink(fen,5000);ok=true;eng="Stockfish";if(r.t=="mate"&&r.v>0&&r.v<=8){n=r.v;const t=new Chess(fen);for(const u of r.pv){const x=t.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});if(!x)break;L.push(x)}}}catch(e){SF=null}}
+ if(!ok){T0=performance.now();TL=8000;tmo=false;nodes=0;let m=null;for(let j=1;j<=6&&!m&&!tmo;j++){m=mate(new Chess(fen),j);if(m)n=j}
+  if(m){T0=performance.now();TL=6000;tmo=false;L=mline(new Chess(fen),n)}}
+ if(L.length){best=L[0];draw();$("#mv").textContent=L[0].san;$("#sc").textContent=`Forced mate in ${n} \u00b7 ${eng}`;$("#tg").innerHTML=`<span class="tag">Forced mate</span>`;
+  const line=fmt(fen,L);$("#ln").textContent="Mating line: "+line;$("#evw").style.height=(wh?97:3)+"%";$("#evt").textContent="#"+n;
+  const pl=plan(feats(fen),true);schools(pl[0]);await teach(fen,L[0].san,line,`Mate in ${n} for ${wh?"White":"Black"}`,"a forced mate was found",pl)}
+ else{best=null;draw();$("#mv").textContent="\u2014";$("#sc").textContent="No forced mate found";$("#tg").innerHTML="";$("#ln").textContent="";$("#ls").textContent="There is no forced checkmate within 6 moves"+(tmo?" in the time limit":"")+". Press Analyze position for the best practical move."}
+ busy=false;$("#an").disabled=$("#pl").disabled=$("#mt").disabled=false;$("#st").textContent=""}
+/* ---------- optional Stockfish: put stockfish.js next to this file ---------- */
+let SF=null;try{SF=new Worker("stockfish.js");SF.postMessage("uci")}catch(e){}
+function sfThink(fen,ms){return new Promise((res,rej)=>{let L=null;const t=setTimeout(()=>rej(0),ms+5000);SF.onerror=()=>{clearTimeout(t);rej(0)};
+ const h=e=>{const l=String(e.data);if(l.startsWith("info")&&/ pv /.test(l)&&!/bound/.test(l)){const m=/score (cp|mate) (-?\d+)/.exec(l),d=/ depth (\d+)/.exec(l),p=/ pv (.+)/.exec(l);if(m&&p&&d)L={t:m[1],v:+m[2],d:+d[1],pv:p[1].trim().split(" ")}}
+  if(l.startsWith("bestmove")){clearTimeout(t);SF.removeEventListener("message",h);L?res(L):rej(0)}};
+ SF.addEventListener("message",h);SF.postMessage("position fen "+fen);SF.postMessage("go movetime "+ms)})}
 /* ---------- strategy coach ---------- */
 function feats(fen){const t=new Chess(fen),us=t.turn(),them=us=="w"?"b":"w",m={w:0,b:0},P={w:[],b:[]},K={};let np=0;
  t.board().forEach((row,r)=>row.forEach((p,c)=>{if(!p)return;m[p.color]+=V[p.type];if(p.type=="p")P[p.color].push([r,c]);else if(p.type=="k")K[p.color]=[r,c];else np+=V[p.type]}));
@@ -149,8 +205,10 @@ function schools(i){$("#sch").innerHTML=S.map((s,k)=>`<div class="sch${k==i?" on
 async function analyze(){
  if(busy)return;if(g.game_over()){$("#ls").textContent="The game is over. Load another position.";return}
  busy=true;$("#an").disabled=$("#pl").disabled=true;$("#st").textContent="Thinking…";await new Promise(r=>setTimeout(r,60));
- const fen=g.fen(),R=think(new Chess(fen),2200,10),pg=new Chess(fen),pv=[R.m];
- pg.move(R.m);for(let i=0;i<4&&!pg.game_over();i++){const y=think(pg,220,Math.max(2,R.d-2-i));if(!y.m)break;pv.push(y.m);pg.move(y.m)}
+ const fen=g.fen();let R,pv=[],eng="Built-in engine";
+ if(SF){try{const L=await sfThink(fen,3000),t=new Chess(fen);for(const u of L.pv.slice(0,6)){const x=t.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});if(!x)break;pv.push(x)}
+  if(pv.length){R={m:pv[0],d:L.d,s:L.t=="mate"?(L.v>0?1:-1)*(30001-2*Math.abs(L.v)):L.v};eng="Stockfish"}}catch(e){SF=null;pv=[]}}
+ if(!R){const pg=new Chess(fen);R=think(new Chess(fen),2200,10);pv=[R.m];pg.move(R.m);for(let i=0;i<4&&!pg.game_over();i++){const y=think(pg,220,Math.max(2,R.d-2-i));if(!y.m)break;pv.push(y.m);pg.move(y.m)}}
  let n=+fen.split(" ")[5]||1,line="";pv.forEach((m,i)=>{if(m.color=="w")line+=n+". "+m.san+" ";else{line+=(i?"":n+"… ")+m.san+" ";n++}});
  const m=R.m,w=g.turn()=="w"?R.s:-R.s,mate=Math.abs(R.s)>29000,mn=Math.ceil((30000-Math.abs(R.s))/2),side=g.turn()=="w"?"White":"Black";
  const evt=mate?(R.s>0?`Mate in ${mn} for ${side}`:`${side} gets mated in ${mn}`):(w>=0?"+":"")+(w/100).toFixed(2);
@@ -158,7 +216,7 @@ async function analyze(){
  $("#evw").style.height=pct+"%";$("#evt").textContent=mate?"#"+mn:(w/100).toFixed(1);
  const tg=[];if(mate&&R.s>0)tg.push("Forced mate");if(/[+#]/.test(m.san))tg.push("Check");if(m.captured)tg.push("Capture");if(m.promotion)tg.push("Promotion");if(/[kq]/.test(m.flags))tg.push("Castling");
  const o=new Chess(fen);o.move(m);if(V[m.piece]>(m.captured?V[m.captured]:0)+100&&o.moves({verbose:true}).some(x=>x.to==m.to&&x.captured))tg.push("Sacrifice");
- best=m;draw();$("#mv").textContent=m.san;$("#sc").textContent=`Move the ${({p:"pawn",n:"knight",b:"bishop",r:"rook",q:"queen",k:"king"})[m.piece]} from ${m.from} to ${m.to} · ${evt}`;
+ best=m;draw();$("#mv").textContent=m.san;$("#sc").textContent=`Move the ${({p:"pawn",n:"knight",b:"bishop",r:"rook",q:"queen",k:"king"})[m.piece]} from ${m.from} to ${m.to} · ${evt} · ${eng}, depth ${R.d}`;
  $("#tg").innerHTML=tg.map(t=>`<span class="tag">${t}</span>`).join("");$("#ln").textContent="Main line: "+line;
  const F=feats(fen),pl=plan(F,mate&&R.s>0);schools(pl[0]);
  const feat=`material ${F.diff>=0?"+":""}${F.diff/100} pawns for the side to move; phase: ${F.phase}; passed pawns: ${F.passed}; enemy king in the centre: ${F.kc?"yes":"no"}; enemy weak pawns: ${F.weakT}`;
@@ -192,8 +250,8 @@ async function scan(file){
 
 /* ---------- wiring ---------- */
 $("#an").onclick=analyze;
-$("#pl").onclick=()=>{if(best){last=g.move(best);best=null;sel=null;draw();$("#st").textContent="Played. Press Analyze for the reply."}else $("#st").textContent="Analyze first."};
-$("#fl").onclick=()=>{flip=!flip;draw()};$("#rs").onclick=()=>home&&load(home);
+$("#pl").onclick=()=>{if(MQ.length){last=g.move(MQ.shift());sel=null;best=MQ[0]||null;draw();$("#st").textContent=MQ.length?'Next move ready. Press Play best move.':'Checkmate!';return}if(best){last=g.move(best);best=null;sel=null;draw();$("#st").textContent="Played. Press Analyze for the reply."}else $("#st").textContent="Analyze first."};
+$("#fl").onclick=()=>{flip=!flip;draw()};$("#un").onclick=()=>{if(busy)return;g.undo();best=last=sel=null;clearOut();draw()};$("#mt").onclick=fast;$("#rs").onclick=()=>home&&load(home);
 $("#sw").onclick=()=>{const p=g.fen().split(" ");p[1]=p[1]=="w"?"b":"w";p[3]="-";g=new Chess(p.join(" "));best=null;clearOut();draw()};
 $("#lf").onclick=()=>load($("#fen").value);
 $("#img").onchange=e=>e.target.files[0]&&scan(e.target.files[0]);
